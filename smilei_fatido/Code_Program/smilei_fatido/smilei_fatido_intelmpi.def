@@ -1,34 +1,39 @@
 Bootstrap: localimage
-From: {{ ENV_IMAGE }}
-
-# Build from ~/Code_Program/smilei_fatido using Apptainer >= 1.3.
-# apptainer build --fakeroot smilei_fatido_intelmpi smilei_fatido_intelmpi.def
-# All variants read the same ./Smilei_FaTiDo source tree.
-
-%arguments
-    ENV_IMAGE=./smilei_fatido_intelmpi_env
-    SMILEI_SOURCE=./Smilei_FaTiDo
-    JOBS=32
+From: ./smilei_fatido_intelmpi_env
 
 %files
-    {{ SMILEI_SOURCE }} /opt/.local/program/Smilei_FaTiDo
+
+./smilei_fatido.tar.gz /opt/.local/program/smilei_fatido.tar.gz
 
 %post -c /bin/bash
 
-    set -euo pipefail
-    . /opt/.local/program/mpi-env.sh
-    export LC_ALL=C
-    export CXXFLAGS="-march=x86-64 -mtune=generic"
-    cd /opt/.local/program/Smilei_FaTiDo
-    if [ -d .git ]; then
-        git config --system --add safe.directory "$PWD"
-    fi
-    make clean
-    make -j"{{ JOBS }}"
-    rm -rf build .git
+set -e
+. /opt/intel/oneapi/mpi/2021.3.0/env/vars.sh
+
+export I_MPI_CXX=g++
+export SMILEICXX=mpicxx
+export HDF5_ROOT_DIR=/opt/.local/program/hdf5
+export PYTHONEXE=python3
+
+cd /opt/.local/program
+tar -xzf smilei_fatido.tar.gz
+rm -f smilei_fatido.tar.gz
+
+cd Smilei_FaTiDo
+make clean
+make -j32
+
+rm -rf build src benchmarks validation doc tools scripts \
+  makefile CMakeLists.txt .git .github .gitignore .gitlab-ci.yml \
+  License README.md
 
 %environment
-    . /opt/.local/program/mpi-env.sh
+
+export I_MPI_ROOT=/opt/intel/oneapi/mpi/2021.3.0
+export PATH=/opt/.local/program/Smilei_FaTiDo:$I_MPI_ROOT/bin:$I_MPI_ROOT/libfabric/bin:$PATH
+export LD_LIBRARY_PATH=/opt/.local/program/hdf5/lib:$I_MPI_ROOT/lib/release:$I_MPI_ROOT/lib:$I_MPI_ROOT/libfabric/lib:$LD_LIBRARY_PATH
+export FI_PROVIDER_PATH=$I_MPI_ROOT/libfabric/lib/prov
 
 %runscript
-    exec /opt/.local/program/Smilei_FaTiDo/smilei "$@"
+
+exec smilei "$@"
